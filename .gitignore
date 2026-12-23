@@ -1,0 +1,7 @@
+# Never publish BIOS files or games
+private/
+*.ps1bios
+*.bin
+*.cue
+*.chd
+*.iso
