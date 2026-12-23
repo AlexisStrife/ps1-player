@@ -35,12 +35,13 @@ select{min-height:40px;max-width:100%;padding:0 8px;font:16px system-ui;color:va
 <section><h2>Games</h2><div id="games"></div>
 <p id="msg" role="status"></p>
 <label class="b">Add game<input id="addGame" type="file" multiple></label>
-<p style="margin-top:10px">Pick the .bin, or the .cue and all its .bin files together. Unzip the game first. It stays on this device.</p></section>
+<p style="margin-top:10px">Pick the game's .zip or .7z as it is, or its .bin. It stays on this device.</p></section>
 <section><h2>BIOS</h2><p id="bios"></p>
 <label class="b" id="addBiosBtn">Add BIOS<input id="addBios" type="file" multiple></label></section>
 </main>
 <div id="play"><div id="frame"><div id="game"></div></div><button id="exit">Exit</button></div>
 <script src="openbios.js"></script>
 <script src="private/bios.js" onerror="0"></script>
+<script src="archive.js"></script>
 <script src="app.js"></script>
 </body></html>
