@@ -1,5 +1,5 @@
 "use strict";
-// Games, BIOS and saves live only in this browser. Nothing is uploaded.
+// Games and BIOS files stay in this browser and are never uploaded. Saves are copied to your account only when you sign in (saves.js).
 const $ = id => document.getElementById(id);
 const say = t => { $("msg").textContent = t; };
 
@@ -201,7 +201,8 @@ async function draw() {
     pick.value = biosChoice(g.id); if (pick.selectedIndex < 0) pick.value = "";
     pick.onchange = () => biosChoice(g.id, pick.value);
     l.append(pick);
-    d.append(b, s, l); row.append(d, x, p); return row;
+    const v = document.createElement("button"); v.className = "q"; v.textContent = "Save"; v.onclick = () => saveMenu(g).catch(e => say("Couldn't do that: " + e.message));
+    d.append(b, s, l); row.append(d, x, v, p); return row;
   }));
 }
 
@@ -263,8 +264,13 @@ async function offlinePaths() {
     [name, URL.createObjectURL(new Blob([bytes(b64)]))]));
 }
 
-let card = null; // { id, last }: the running game and its last stored memory card
+window.card = null; // { id, last, seen }: the running game and its last stored memory card
 async function play(g, bios) {
+  if (account.user) {
+    say("Checking your account for a newer save…");
+    await Promise.race([account.sync(), new Promise(r => setTimeout(r, 6000))]); say("");
+    if (account.conflicts.has(g.id)) await askConflicts();
+  }
   const saved = await get("saves", g.id);
   await offlinePaths();
   const discs = await Promise.all(g.tracks.map(discBlob));
@@ -293,19 +299,23 @@ async function play(g, bios) {
   });
   const s = document.createElement("script"); s.src = "data/loader.js"; document.body.append(s);
 }
-// Stores the memory card if it changed, and resolves once it is safely written
-async function flush() {
+// Stores the memory card if it changed, and resolves once it is safely written.
+// While playing it waits until the card holds still, so a save is never copied half-written.
+async function flush(settled) {
   if (!card || !window.EJS_emulator?.started) return;
   const data = EJS_emulator.gameManager.getSaveFile();
-  if (!data || data.length !== 131072 || (card.last && data.every((v, i) => v === card.last[i]))) return;
-  await put("saves", { id: card.id, data, at: Date.now() });
+  if (!isCard(data) || sameCard(data, card.last)) return;
+  if (settled && !sameCard(data, card.seen)) { card.seen = data; return; }
+  await editSave(card.id, old => ({ ...old, data, at: Date.now(), dev: device(), sent: false }));
   card.last = data;
+  if (!noSaves(data)) account.sync();
 }
-setInterval(() => { if (!document.hidden) flush().catch(console.warn); }, 15000);
-document.addEventListener("visibilitychange", () => { if (document.hidden) flush().catch(console.warn); });
+setInterval(() => { if (!document.hidden) flush(true).catch(console.warn); }, 4000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) flush().catch(console.warn); else if (!card) account.sync().then(askConflicts); });
+addEventListener("online", () => account.sync());
 $("exit").onclick = async () => {
   $("exit").textContent = "Saving…";
-  await Promise.race([flush().catch(console.warn), new Promise(r => setTimeout(r, 5000))]);
+  await Promise.race([flush().then(() => account.sync()).catch(console.warn), new Promise(r => setTimeout(r, 6000))]);
   location.reload();
 };
 
@@ -313,3 +323,5 @@ $("addGame").onchange = e => addGame(e.target.files).catch(x => say("Couldn't ad
 $("addBios").onchange = e => addBios(e.target.files).finally(() => { e.target.value = ""; });
 draw().catch(() => say("This browser isn't letting the page store files. Turn off private browsing."));
 tidy().catch(() => {});
+drawAccount();
+account.sync().then(askConflicts);

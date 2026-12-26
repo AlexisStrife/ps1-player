@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Riftbinder: one document per account
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      // PS1 player: one memory card per game
+      match /ps1/{card} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+  }
+}
